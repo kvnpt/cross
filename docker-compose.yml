@@ -1,0 +1,14 @@
+services:
+  cross:
+    image: nginx:alpine
+    container_name: cross
+    restart: unless-stopped
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
+    networks:
+      homelab:
+        ipv4_address: 172.18.0.30
+
+networks:
+  homelab:
+    external: true

@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Σταυρόλεξον — Orthodox Crossword</title>
+<link rel="icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%235b1a1a'/><text x='50%25' y='58%25' text-anchor='middle' font-size='22' fill='%23e8c46b' font-family='serif'>☦</text></svg>">
+<style>
+  :root {
+    --bg: #1a0d0a;
+    --panel: #2a1410;
+    --ink: #f3e7c8;
+    --muted: #b89a6c;
+    --gold: #e8c46b;
+    --deep-gold: #b8893a;
+    --burgundy: #5b1a1a;
+    --shadow: rgba(0,0,0,.55);
+    --cell: 38px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100vh; background: var(--bg);
+    color: var(--ink); font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  }
+  body {
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(232,196,107,.10), transparent 60%),
+      radial-gradient(ellipse at 50% 110%, rgba(91,26,26,.55), transparent 65%),
+      linear-gradient(180deg, #14080a 0%, #1a0d0a 100%);
+  }
+  header { text-align: center; padding: 28px 16px 6px; }
+  header .ornament {
+    color: var(--deep-gold); letter-spacing: 1.5em; font-size: 14px;
+    margin-bottom: 8px; padding-left: 1.5em;
+  }
+  h1 {
+    margin: 0; font-weight: 400; font-size: clamp(28px, 4vw, 44px);
+    letter-spacing: .04em; color: var(--gold);
+    text-shadow: 0 2px 0 #000, 0 0 22px rgba(232,196,107,.18);
+  }
+  h1 .sub {
+    display: block; font-size: .42em; letter-spacing: .35em;
+    color: var(--muted); margin-top: 6px; text-transform: uppercase;
+  }
+  main {
+    max-width: 1200px; margin: 0 auto; padding: 18px 16px 60px;
+    display: grid; grid-template-columns: minmax(0, auto) minmax(280px, 1fr);
+    gap: 28px;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  .board-wrap {
+    background: linear-gradient(180deg, #2a1410 0%, #1f0e0c 100%);
+    border: 1px solid var(--deep-gold);
+    border-radius: 4px; padding: 18px;
+    box-shadow: 0 8px 30px var(--shadow), inset 0 0 0 1px rgba(232,196,107,.08);
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .board {
+    border-collapse: collapse; background: #0c0606;
+    box-shadow: 0 4px 18px rgba(0,0,0,.6);
+  }
+  .board td {
+    width: var(--cell); height: var(--cell);
+    padding: 0; margin: 0; border: 1px solid #000;
+    position: relative; text-align: center; vertical-align: middle;
+    background: #0c0606;
+  }
+  .board td.white {
+    background: #f3e7c8;
+    background-image: linear-gradient(180deg, #fbf0d2 0%, #ecdcb1 100%);
+  }
+  .board td.white.active { background-image: linear-gradient(180deg, #ffe9a8 0%, #f4cf6c 100%); }
+  .board td.white.highlight { background-image: linear-gradient(180deg, #fff3c2 0%, #f1dc94 100%); }
+  .board td .num {
+    position: absolute; top: 1px; left: 3px;
+    font-size: 9px; color: #5b1a1a; font-weight: 700;
+    pointer-events: none; font-family: 'Helvetica Neue', Arial, sans-serif;
+  }
+  .board td input {
+    width: 100%; height: 100%; border: 0; outline: 0; background: transparent;
+    text-align: center; font: inherit; font-size: 18px; font-weight: 700;
+    color: #2a1410; text-transform: uppercase; caret-color: transparent;
+  }
+  .board td.solved input { color: #1f5d2f; }
+  .board td.wrong  input { color: #8a1414; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  button {
+    background: linear-gradient(180deg, #6b2020 0%, #4a1414 100%);
+    color: var(--gold); border: 1px solid var(--deep-gold);
+    padding: 9px 16px; border-radius: 3px; cursor: pointer;
+    font: inherit; font-size: 14px; letter-spacing: .1em; text-transform: uppercase;
+    box-shadow: 0 2px 0 #000, inset 0 1px 0 rgba(232,196,107,.18);
+    transition: transform .08s, filter .15s;
+  }
+  button:hover { filter: brightness(1.18); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: linear-gradient(180deg, #b8893a 0%, #7d5a1f 100%); color: #1a0d0a; }
+
+  .clues { display: grid; grid-template-columns: 1fr; gap: 18px; align-content: start; }
+  @media (min-width: 1100px) { .clues { grid-template-columns: 1fr 1fr; } }
+  .clues h2 {
+    margin: 0 0 8px; font-weight: 400; color: var(--gold);
+    border-bottom: 1px solid var(--deep-gold); padding-bottom: 4px;
+    font-size: 18px; letter-spacing: .15em;
+  }
+  .clues ol {
+    list-style: none; padding: 0; margin: 0;
+    max-height: 60vh; overflow-y: auto;
+    scrollbar-color: var(--deep-gold) transparent;
+  }
+  .clues li {
+    padding: 6px 6px 6px 36px; position: relative; cursor: pointer;
+    border-radius: 2px; line-height: 1.35; font-size: 15px;
+    color: var(--ink); border-left: 2px solid transparent;
+  }
+  .clues li:hover { background: rgba(232,196,107,.05); }
+  .clues li.active { background: rgba(232,196,107,.13); border-left-color: var(--gold); }
+  .clues li .n {
+    position: absolute; left: 6px; top: 6px;
+    color: var(--deep-gold); font-weight: 700; font-variant-numeric: tabular-nums;
+    min-width: 22px; text-align: right;
+  }
+  .clues li .len {
+    color: var(--muted); font-style: normal; font-variant: small-caps;
+    margin-left: 6px;
+  }
+  .clues li.solved { color: var(--muted); text-decoration: line-through; }
+
+  .status {
+    text-align: center; min-height: 1.4em; color: var(--muted);
+    font-style: italic; font-size: 14px;
+  }
+  .status.win { color: var(--gold); font-style: normal; letter-spacing: .15em; text-transform: uppercase; }
+
+  footer {
+    text-align: center; color: var(--muted); padding: 18px;
+    font-size: 12px; letter-spacing: .12em;
+  }
+  footer a { color: var(--deep-gold); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="ornament">☦ ☦ ☦</div>
+  <h1>Σταυρόλεξον<span class="sub">Crossword of the Orthodox</span></h1>
+</header>
+
+<main>
+  <section class="board-wrap">
+    <table id="board" class="board"></table>
+    <div class="controls">
+      <button id="btn-new" class="primary">New Puzzle</button>
+      <button id="btn-check">Check</button>
+      <button id="btn-reveal">Reveal</button>
+      <button id="btn-clear">Clear</button>
+    </div>
+    <div id="status" class="status">Click a cell to begin. Tab toggles direction.</div>
+  </section>
+
+  <section class="clues">
+    <div>
+      <h2>Across</h2>
+      <ol id="clues-across"></ol>
+    </div>
+    <div>
+      <h2>Down</h2>
+      <ol id="clues-down"></ol>
+    </div>
+  </section>
+</main>
+
+<footer>Built on hades · cross.kevinpaul.au · ☦</footer>
+
+<script>
+"use strict";
+
+// ─── Word bank ────────────────────────────────────────────────────────────
+const WORDS = [
+  ["ICON",        "Sacred image venerated in worship"],
+  ["THEOTOKOS",   "Title of the Virgin Mary, 'God-bearer'"],
+  ["LITURGY",     "Eucharistic service of the Church"],
+  ["ICONOSTASIS", "Screen of icons separating nave from sanctuary"],
+  ["PROSPHORA",   "Bread offered for the Eucharist"],
+  ["CHRISMATION", "Anointing with myrrh after baptism"],
+  ["METROPOLITAN","Bishop of a major see"],
+  ["PATRIARCH",   "Head bishop of an autocephalous Church"],
+  ["VESPERS",     "Evening prayer service"],
+  ["MATINS",      "Morning prayer service"],
+  ["TRISAGION",   "'Holy God, Holy Mighty, Holy Immortal' hymn"],
+  ["ANTIDORON",   "Blessed bread distributed after Liturgy"],
+  ["CHALICE",     "Cup holding the consecrated wine"],
+  ["PASCHA",      "The Feast of Feasts; Easter"],
+  ["LENT",        "Great Fast before Pascha"],
+  ["TYPIKON",     "Liturgical rule book"],
+  ["KONTAKION",   "Short hymn after the sixth ode"],
+  ["TROPARION",   "Theme hymn of a feast"],
+  ["HESYCHASM",   "Tradition of inner prayer of the heart"],
+  ["ATHOS",       "Holy Mountain monastic republic"],
+  ["SYNAXIS",     "Liturgical assembly or commemoration"],
+  ["DEESIS",      "Icon of Christ flanked by Mary and the Forerunner"],
+  ["ANAPHORA",    "Eucharistic prayer of offering"],
+  ["EPISTLE",     "Apostolic letter read at Liturgy"],
+  ["GOSPEL",      "'Good news'; book of Christ's life"],
+  ["ANTIMINS",    "Cloth on the altar containing relics"],
+  ["KATHISMA",    "Section of the Psalter"],
+  ["PHILOKALIA",  "Anthology of patristic spiritual writings"],
+  ["THEOSIS",     "Union with God; deification"],
+  ["KOLLYVA",     "Boiled wheat dish prepared for memorials"],
+  ["NARTHEX",     "Entry vestibule of the church"],
+  ["NAVE",        "Main body of the church for the faithful"],
+  ["PRIEST",      "Ordained celebrant of the Mysteries"],
+  ["DEACON",      "First rank of the major orders"],
+  ["BISHOP",      "Successor of the apostles"],
+  ["MONK",        "Male ascetic under monastic vows"],
+  ["NUN",         "Female monastic"],
+  ["ABBA",        "Title for a spiritual father"],
+  ["AKATHIST",    "Hymn sung standing"],
+  ["HOROLOGION",  "Book of the Hours"],
+  ["EPIKLESIS",   "Invocation of the Holy Spirit at the Anaphora"],
+  ["MYRRH",       "Aromatic resin; sweet-smelling chrism"],
+  ["CROSS",       "Symbol of Christ's victory over death"],
+  ["LAVRA",       "Major monastery housing many monks"],
+  ["SKETE",       "Small monastic settlement"],
+  ["ANGEL",       "Bodiless heavenly servant"],
+  ["SAINT",       "Holy person glorified by the Church"],
+  ["AMEN",        "'So be it'"],
+  ["ALLELUIA",    "'Praise the Lord'"],
+  ["MENAION",     "Liturgical book for fixed feasts"],
+  ["OCTOECHOS",   "Book of the eight tones"],
+  ["TRIODION",    "Lenten liturgical book"],
+  ["JESUS",       "Name above every name"],
+  ["MARY",        "Mother of God by name"],
+  ["NICEA",       "Site of the First Ecumenical Council"],
+  ["FAST",        "Abstention from food and drink"],
+  ["RELIC",       "Bodily remains of a saint"],
+  ["AMBO",        "Raised platform from which the Gospel is read"],
+  ["APSE",        "Semicircular sanctuary recess"],
+  ["DOME",        "Cupola of an Orthodox temple"],
+  ["MARTYR",      "Witness who died for the Faith"],
+  ["CREED",       "'I believe' — confession of faith"]
+];
+
+// ─── Generator ────────────────────────────────────────────────────────────
+const SCRATCH = 25;
+const TARGET_PLACED = 22;
+
+function pickSubset(n) {
+  const shuffled = [...WORDS].sort(() => Math.random() - .5);
+  const longs = shuffled.filter(w => w[0].length >= 7).slice(0, 6);
+  const rest  = shuffled.filter(w => !longs.includes(w));
+  return [...longs, ...rest].slice(0, n);
+}
+
+function emptyGrid(n) {
+  return Array.from({length: n}, () => Array(n).fill(null));
+}
+
+function canPlace(grid, word, r, c, dir) {
+  const N = grid.length;
+  const dr = dir === 'down' ? 1 : 0, dc = dir === 'across' ? 1 : 0;
+  const br = r - dr, bc = c - dc;
+  if (br >= 0 && bc >= 0 && br < N && bc < N && grid[br][bc] !== null) return -1;
+  const er = r + dr * word.length, ec = c + dc * word.length;
+  if (er >= 0 && ec >= 0 && er < N && ec < N && grid[er][ec] !== null) return -1;
+
+  let crossings = 0;
+  for (let i = 0; i < word.length; i++) {
+    const rr = r + dr * i, cc = c + dc * i;
+    if (rr < 0 || cc < 0 || rr >= N || cc >= N) return -1;
+    const cell = grid[rr][cc];
+    if (cell !== null) {
+      if (cell !== word[i]) return -1;
+      crossings++;
+    } else {
+      if (dir === 'across') {
+        if (rr - 1 >= 0 && grid[rr-1][cc] !== null) return -1;
+        if (rr + 1 < N  && grid[rr+1][cc] !== null) return -1;
+      } else {
+        if (cc - 1 >= 0 && grid[rr][cc-1] !== null) return -1;
+        if (cc + 1 < N  && grid[rr][cc+1] !== null) return -1;
+      }
+    }
+  }
+  return crossings;
+}
+
+function placeWord(grid, word, r, c, dir) {
+  const dr = dir === 'down' ? 1 : 0, dc = dir === 'across' ? 1 : 0;
+  for (let i = 0; i < word.length; i++) {
+    grid[r + dr*i][c + dc*i] = word[i];
+  }
+}
+
+function generate() {
+  const subset = pickSubset(WORDS.length);
+  subset.sort((a,b) => b[0].length - a[0].length);
+
+  const grid = emptyGrid(SCRATCH);
+  const placed = [];
+
+  const [first, firstClue] = subset[0];
+  const r0 = Math.floor(SCRATCH/2);
+  const c0 = Math.floor((SCRATCH - first.length)/2);
+  placeWord(grid, first, r0, c0, 'across');
+  placed.push({word: first, clue: firstClue, row: r0, col: c0, dir: 'across'});
+
+  for (let w = 1; w < subset.length && placed.length < TARGET_PLACED; w++) {
+    const [word, clue] = subset[w];
+    let best = null;
+    for (const p of placed) {
+      for (let i = 0; i < p.word.length; i++) {
+        const pr = p.dir === 'across' ? p.row : p.row + i;
+        const pc = p.dir === 'across' ? p.col + i : p.col;
+        const pch = p.word[i];
+        for (let j = 0; j < word.length; j++) {
+          if (word[j] !== pch) continue;
+          const dir = p.dir === 'across' ? 'down' : 'across';
+          const row = dir === 'across' ? pr : pr - j;
+          const col = dir === 'across' ? pc - j : pc;
+          const cross = canPlace(grid, word, row, col, dir);
+          if (cross > 0) {
+            const score = cross * 10 + Math.random();
+            if (!best || score > best.score) best = {row, col, dir, score};
+          }
+        }
+      }
+    }
+    if (best) {
+      placeWord(grid, word, best.row, best.col, best.dir);
+      placed.push({word, clue, row: best.row, col: best.col, dir: best.dir});
+    }
+  }
+
+  let minR=SCRATCH, maxR=-1, minC=SCRATCH, maxC=-1;
+  for (let r = 0; r < SCRATCH; r++) for (let c = 0; c < SCRATCH; c++) {
+    if (grid[r][c] !== null) {
+      if (r < minR) minR = r; if (r > maxR) maxR = r;
+      if (c < minC) minC = c; if (c > maxC) maxC = c;
+    }
+  }
+  const H = maxR - minR + 1, W = maxC - minC + 1;
+  const trimmed = Array.from({length: H}, (_, r) => grid[r + minR].slice(minC, minC + W));
+  const placedTrim = placed.map(p => ({...p, row: p.row - minR, col: p.col - minC}));
+
+  const nums = Array.from({length: H}, () => Array(W).fill(0));
+  let nextNum = 1;
+  const acrossEntries = [], downEntries = [];
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    if (trimmed[r][c] === null) continue;
+    const startsAcross = (c === 0 || trimmed[r][c-1] === null) && (c+1 < W && trimmed[r][c+1] !== null);
+    const startsDown   = (r === 0 || trimmed[r-1][c] === null) && (r+1 < H && trimmed[r+1][c] !== null);
+    if (startsAcross || startsDown) {
+      nums[r][c] = nextNum;
+      if (startsAcross) {
+        const p = placedTrim.find(x => x.row === r && x.col === c && x.dir === 'across');
+        if (p) acrossEntries.push({n: nextNum, ...p});
+      }
+      if (startsDown) {
+        const p = placedTrim.find(x => x.row === r && x.col === c && x.dir === 'down');
+        if (p) downEntries.push({n: nextNum, ...p});
+      }
+      nextNum++;
+    }
+  }
+  acrossEntries.sort((a,b)=>a.n-b.n);
+  downEntries.sort((a,b)=>a.n-b.n);
+
+  return { grid: trimmed, nums, across: acrossEntries, down: downEntries, H, W };
+}
+
+// ─── DOM helpers (no innerHTML) ───────────────────────────────────────────
+function clearChildren(node) {
+  while (node.firstChild) node.removeChild(node.firstChild);
+}
+function el(tag, opts) {
+  const n = document.createElement(tag);
+  if (opts) {
+    if (opts.cls) n.className = opts.cls;
+    if (opts.text != null) n.textContent = opts.text;
+    if (opts.attrs) for (const [k, v] of Object.entries(opts.attrs)) n.setAttribute(k, v);
+    if (opts.data) for (const [k, v] of Object.entries(opts.data)) n.dataset[k] = v;
+  }
+  return n;
+}
+
+// ─── UI ───────────────────────────────────────────────────────────────────
+let state = null;
+
+function buildBoard() {
+  const { puzzle } = state;
+  const tbl = document.getElementById('board');
+  clearChildren(tbl);
+  state.inputs = Array.from({length: puzzle.H}, () => Array(puzzle.W).fill(null));
+  for (let r = 0; r < puzzle.H; r++) {
+    const tr = el('tr');
+    for (let c = 0; c < puzzle.W; c++) {
+      const td = el('td');
+      const ch = puzzle.grid[r][c];
+      if (ch === null) {
+        td.className = 'black';
+      } else {
+        td.className = 'white';
+        td.dataset.r = r; td.dataset.c = c;
+        if (puzzle.nums[r][c]) {
+          td.appendChild(el('span', {cls: 'num', text: String(puzzle.nums[r][c])}));
+        }
+        const inp = el('input', {attrs: {maxlength: '1', autocomplete: 'off', spellcheck: 'false'}});
+        inp.addEventListener('input', onType);
+        inp.addEventListener('keydown', onKey);
+        inp.addEventListener('focus', () => setActive(r, c));
+        td.appendChild(inp);
+        state.inputs[r][c] = inp;
+      }
+      tr.appendChild(td);
+    }
+    tbl.appendChild(tr);
+  }
+  renderClues();
+  state.active = null;
+  const first = state.puzzle.across[0] || state.puzzle.down[0];
+  if (first) {
+    state.dir = state.puzzle.across[0] ? 'across' : 'down';
+    state.inputs[first.row][first.col].focus();
+  }
+}
+
+function renderClues() {
+  const a = document.getElementById('clues-across');
+  const d = document.getElementById('clues-down');
+  clearChildren(a); clearChildren(d);
+  for (const e of state.puzzle.across) a.appendChild(clueLi(e, 'across'));
+  for (const e of state.puzzle.down)   d.appendChild(clueLi(e, 'down'));
+}
+
+function clueLi(entry, dir) {
+  const li = el('li', {data: {dir, row: String(entry.row), col: String(entry.col), n: String(entry.n)}});
+  li.appendChild(el('span', {cls: 'n', text: entry.n + '.'}));
+  li.appendChild(document.createTextNode(entry.clue + ' '));
+  li.appendChild(el('em', {cls: 'len', text: '(' + entry.word.length + ')'}));
+  li.addEventListener('click', () => {
+    state.dir = dir;
+    state.inputs[entry.row][entry.col].focus();
+  });
+  return li;
+}
+
+function setActive(r, c) {
+  document.querySelectorAll('#board td.active, #board td.highlight').forEach(td => {
+    td.classList.remove('active','highlight');
+  });
+  document.querySelectorAll('#clues-across li.active, #clues-down li.active').forEach(li => li.classList.remove('active'));
+
+  state.active = {r, c};
+
+  let entry = wordContaining(r, c, state.dir);
+  if (!entry) {
+    state.dir = state.dir === 'across' ? 'down' : 'across';
+    entry = wordContaining(r, c, state.dir);
+  }
+  if (entry) {
+    for (let i = 0; i < entry.word.length; i++) {
+      const rr = entry.dir === 'down' ? entry.row + i : entry.row;
+      const cc = entry.dir === 'across' ? entry.col + i : entry.col;
+      if (state.inputs[rr][cc]) state.inputs[rr][cc].parentElement.classList.add('highlight');
+    }
+    document.querySelectorAll(
+      '#clues-' + entry.dir + ' li[data-n="' + entry.n + '"]'
+    ).forEach(li => li.classList.add('active'));
+  }
+  state.inputs[r][c].parentElement.classList.add('active');
+}
+
+function wordContaining(r, c, dir) {
+  const list = dir === 'across' ? state.puzzle.across : state.puzzle.down;
+  for (const e of list) {
+    if (dir === 'across' && e.row === r && c >= e.col && c < e.col + e.word.length) return e;
+    if (dir === 'down'   && e.col === c && r >= e.row && r < e.row + e.word.length) return e;
+  }
+  return null;
+}
+
+function onType(ev) {
+  const inp = ev.target;
+  inp.value = (inp.value || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1);
+  if (!state.active) return;
+  if (inp.value) advance(1);
+  refreshSolved();
+}
+
+function onKey(ev) {
+  if (!state.active) return;
+  const { r, c } = state.active;
+  switch (ev.key) {
+    case 'Tab':
+    case ' ':
+      ev.preventDefault();
+      state.dir = state.dir === 'across' ? 'down' : 'across';
+      setActive(r, c); break;
+    case 'Backspace':
+      if (!state.inputs[r][c].value) {
+        ev.preventDefault();
+        advance(-1);
+        if (state.active) state.inputs[state.active.r][state.active.c].value = '';
+        refreshSolved();
+      }
+      break;
+    case 'ArrowLeft':  ev.preventDefault(); state.dir='across'; move(0,-1); break;
+    case 'ArrowRight': ev.preventDefault(); state.dir='across'; move(0, 1); break;
+    case 'ArrowUp':    ev.preventDefault(); state.dir='down';   move(-1,0); break;
+    case 'ArrowDown':  ev.preventDefault(); state.dir='down';   move( 1,0); break;
+  }
+}
+
+function advance(step) {
+  if (!state.active) return;
+  const { r, c } = state.active;
+  const dr = state.dir === 'down' ? step : 0;
+  const dc = state.dir === 'across' ? step : 0;
+  let nr = r + dr, nc = c + dc;
+  while (nr >= 0 && nc >= 0 && nr < state.puzzle.H && nc < state.puzzle.W && state.inputs[nr][nc] === null) {
+    nr += dr; nc += dc;
+  }
+  if (nr >= 0 && nc >= 0 && nr < state.puzzle.H && nc < state.puzzle.W && state.inputs[nr][nc]) {
+    state.inputs[nr][nc].focus();
+  }
+}
+
+function move(dr, dc) {
+  if (!state.active) return;
+  const { r, c } = state.active;
+  let nr = r + dr, nc = c + dc;
+  while (nr >= 0 && nc >= 0 && nr < state.puzzle.H && nc < state.puzzle.W) {
+    if (state.inputs[nr][nc]) { state.inputs[nr][nc].focus(); return; }
+    nr += dr; nc += dc;
+  }
+}
+
+function refreshSolved() {
+  let solvedCount = 0;
+  const total = state.puzzle.across.length + state.puzzle.down.length;
+  for (const list of [state.puzzle.across, state.puzzle.down]) {
+    for (const e of list) {
+      let ok = true;
+      for (let i = 0; i < e.word.length; i++) {
+        const rr = e.dir === 'down' ? e.row + i : e.row;
+        const cc = e.dir === 'across' ? e.col + i : e.col;
+        if ((state.inputs[rr][cc].value || '') !== e.word[i]) { ok = false; break; }
+      }
+      const sel = '#clues-' + e.dir + ' li[data-n="' + e.n + '"]';
+      const li = document.querySelector(sel);
+      if (li) li.classList.toggle('solved', ok);
+      if (ok) solvedCount++;
+    }
+  }
+  const status = document.getElementById('status');
+  if (solvedCount === total && total > 0) {
+    status.className = 'status win';
+    status.textContent = '☦  All clues solved — Christ is in our midst.  ☦';
+  } else {
+    status.className = 'status';
+    status.textContent = solvedCount + ' / ' + total + ' clues solved';
+  }
+}
+
+function check() {
+  document.querySelectorAll('#board td.wrong, #board td.solved').forEach(td => td.classList.remove('wrong','solved'));
+  for (let r = 0; r < state.puzzle.H; r++) for (let c = 0; c < state.puzzle.W; c++) {
+    const inp = state.inputs[r][c];
+    if (!inp) continue;
+    const v = inp.value || '';
+    if (!v) continue;
+    const correct = state.puzzle.grid[r][c];
+    inp.parentElement.classList.add(v === correct ? 'solved' : 'wrong');
+  }
+  refreshSolved();
+}
+
+function reveal() {
+  for (let r = 0; r < state.puzzle.H; r++) for (let c = 0; c < state.puzzle.W; c++) {
+    const inp = state.inputs[r][c];
+    if (inp) inp.value = state.puzzle.grid[r][c];
+  }
+  refreshSolved();
+}
+
+function clearAll() {
+  for (let r = 0; r < state.puzzle.H; r++) for (let c = 0; c < state.puzzle.W; c++) {
+    const inp = state.inputs[r][c];
+    if (inp) inp.value = '';
+  }
+  document.querySelectorAll('#board td.wrong, #board td.solved').forEach(td => td.classList.remove('wrong','solved'));
+  refreshSolved();
+}
+
+function newPuzzle() {
+  let best = null;
+  for (let i = 0; i < 6; i++) {
+    const p = generate();
+    if (!best || (p.across.length + p.down.length) > (best.across.length + best.down.length)) best = p;
+  }
+  state = { puzzle: best, inputs: null, dir: 'across', active: null };
+  buildBoard();
+  refreshSolved();
+}
+
+document.getElementById('btn-new').addEventListener('click', newPuzzle);
+document.getElementById('btn-check').addEventListener('click', check);
+document.getElementById('btn-reveal').addEventListener('click', reveal);
+document.getElementById('btn-clear').addEventListener('click', clearAll);
+
+newPuzzle();
+</script>
+</body>
+</html>
